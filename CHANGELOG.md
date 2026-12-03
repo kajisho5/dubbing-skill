@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4 - 2026-12-03
+
+- ci(release): push the release commit and tag atomically; count only tags main contains (#41) (73ba2b2)
+
 ## 1.1.3 - 2026-11-22
 
 - fix(pocket_tts): the 24 kHz mono reference copy needs both --sample-rate and --mono declared; otherwise the 1.1.1 call (ADR-024) (#40) (e154c21)
