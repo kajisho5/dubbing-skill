@@ -335,7 +335,8 @@ def prepare(path: Optional[str], engine: Any, lang: str, texts: Sequence[str]) -
 
 TRANSCRIPT_SCHEMA_PREFIX = "transcription-skill/transcript/"
 _TRANSCRIPT_DROP = re.compile(r"[\s、。，．,.？?！!・「」『』（）()\"'“”‘’…]+")
-HEARD_METHOD = ("the transcript's segment text, NFKC, without spaces and punctuation, searched for each term: as its "
+HEARD_METHOD = ("the transcript's segment text, NFKC, without spaces and punctuation (kept when counting a term of a "
+                "script written with spaces, which must match whole words), searched for each term: as its "
                 "reading in kana (hiragana and katakana folded, long vowels spelled as they sound), as another written "
                 "form that reads as the dictionary's reading (homophones such as 航空 for コウクウ: every reading the "
                 "Japanese dictionary gives each run of characters, joined, must spell the reading exactly over whole "
@@ -458,6 +459,10 @@ def _transcript_text(doc: Dict[str, Any]) -> str:
     return "".join(str(seg.get("text") or "") for seg in doc.get("segments") or [] if isinstance(seg, dict))
 
 
+def _spaced_text(text: str) -> str:
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip()
+
+
 def _count(pattern: "re.Pattern[str]", text: str) -> int:
     return len(pattern.findall(text)) if text else 0
 
@@ -481,6 +486,8 @@ def heard_check(transcript_path: str, entries: Sequence[Entry], expected: Dict[T
                            f"(schema {TRANSCRIPT_SCHEMA_PREFIX}*, with segments)", {"input": transcript_path})
     raw = _transcript_text(doc)
     text = _TRANSCRIPT_DROP.sub("", unicodedata.normalize("NFKC", raw))
+    # whole-word matching needs the spaces: a term with no CJK, kana, Hangul or Thai is counted on this text instead
+    spaced = _spaced_text(" ".join(str(seg.get("text") or "") for seg in doc["segments"] if isinstance(seg, dict)))
     japanese = lang.lower().split("-")[0] == "ja"
     lookup = reading_lookup() if japanese else None
     bounds = _BOUNDARIES(text) if lookup is not None and _BOUNDARIES is not None else None
@@ -489,7 +496,8 @@ def heard_check(transcript_path: str, entries: Sequence[Entry], expected: Dict[T
     for e in sorted((e for e in entries if expected.get((e.term, e.lang))), key=lambda e: (e.term, e.lang)):
         want = expected[(e.term, e.lang)]
         term = unicodedata.normalize("NFKC", e.term)
-        written = _count(_pattern(term), text)
+        written = (_count(_pattern(term), text) if any(_unspaced(c) for c in term)
+                   else _count(_pattern(_spaced_text(term)), spaced))
         as_kana = len(kana_spans(text, _TRANSCRIPT_DROP.sub("", e.reading), bounds))
         spans = homophone_spans(text, e.reading, term, lookup) if lookup else []
         as_reading = as_kana + len(spans)
