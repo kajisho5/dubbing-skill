@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.5 - 2026-12-22
+
+- fix(terms): count a written term of a spaced script on text that keeps its spaces (#42) (0cdb317)
+
 ## 1.1.4 - 2026-12-03
 
 - ci(release): push the release commit and tag atomically; count only tags main contains (#41) (73ba2b2)
