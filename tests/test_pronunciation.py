@@ -255,6 +255,18 @@ class TranscriptCheckTests(unittest.TestCase):
         self.assertEqual([(t["term"], t["reading"], t["expected"]) for t in doc["heard"]["terms"]], [("Quinoa", "keen-wah", 2)])
         self.assertEqual(doc["heard"]["summary"]["terms"], 1)
 
+    def test_a_term_in_a_spaced_script_is_counted_as_whole_words(self):
+        d = dictionary(self.tmp.name, [{"term": "Quinoa", "lang": "en", "reading": "keen-wah"},
+                                       {"term": "New York", "lang": "en", "reading": "noo york"},
+                                       {"term": "art", "lang": "en", "reading": "aart"}])
+        script = write(os.path.join(self.tmp.name, "s.txt"), "Quinoa in New York.\nMore quinoa, more art.\n")
+        rc, doc = run_cli("terms", script, "--pronunciation", d, "--lang", "en", "--transcript",
+                          transcript(self.tmp.name, "Quinoa in New  York.", "More quinoa, start.", language="en"), "--json")
+        self.assertEqual(rc, 0, doc)
+        # segments are joined with a space, and "art" inside "start" is not the term
+        self.assertEqual({t["term"]: (t["expected"], t["as_written"], t["status"]) for t in doc["heard"]["terms"]},
+                         {"Quinoa": (2, 2, "written"), "New York": (1, 1, "written"), "art": (1, 0, "not_heard")})
+
     def test_not_a_transcript_is_refused(self):
         rc, doc = run_cli("terms", MEDICAL_SCRIPT, "--pronunciation", MEDICAL, "--lang", "ja", "--transcript",
                           transcript(self.tmp.name, "x", schema="subtitle-skill/cues@1"), "--json")
